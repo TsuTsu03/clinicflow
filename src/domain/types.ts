@@ -124,6 +124,7 @@ export type Rejection =
   | { code: "illegal-transition"; from: VisitStatus; event: EventType }
   | { code: "clash"; clashes: Clash[]; suggestions: Slot[] }
   | { code: "visit-in-progress" }
+  | { code: "wrong-day" }
   | { code: "already-waiting" }
   | { code: "storage-failed" };
 

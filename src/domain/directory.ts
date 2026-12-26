@@ -21,6 +21,18 @@ export const PATIENTS: Person[] = [
   "Noah Williams",
   "Grace Okafor",
   "Henry Walsh",
+  "Mei Lin",
+  "Omar Haddad",
+  "Clara Novak",
+  "Samuel Reid",
+  "Ines Duarte",
+  "Kofi Mensah",
+  "Hannah Vogel",
+  "Diego Ramos",
+  "Yuki Mori",
+  "Fatima Aziz",
+  "Oliver Grant",
+  "Leila Farsi",
 ].map((name, i) => ({ id: name.split(" ")[1].toLowerCase(), name, detail: `Patient ${10042 + i}` }));
 
 export const ADMIN: Person = { id: "rivera", name: "Alex Rivera", detail: "Front desk" };

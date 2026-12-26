@@ -42,7 +42,7 @@ export function viewFor(actor: Actor, state: ClinicState, log: StoredEvent[], no
         ...v,
         patient: patientById(v.patientId)!,
         doctor: doctorById(v.doctorId)!,
-        commands: commandsFor(actor, v),
+        commands: commandsFor(actor, v, now),
       })),
 
     /** Who is in the clinic and in which room is on the wall for everyone. */
@@ -75,7 +75,7 @@ function auditEntry({ body, actor, ...e }: StoredEvent, state: ClinicState): Aud
 }
 
 function describe(e: EventBody, state: ClinicState): string {
-  if (e.type === "status-set") return `${personName(e.id)}: ${e.status.replace("-", " ")}`;
+  if (e.type === "status-set") return `${personName(e.id)}: ${e.status === "out" ? "out of clinic" : e.status.replace("-", " ")}`;
   // Names only: the audit reader sees that a note was written, never what it says.
   const visit = state.visits.get(e.id);
   return visit ? `${personName(visit.patientId)} with ${personName(visit.doctorId)}` : e.id;

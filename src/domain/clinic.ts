@@ -1,6 +1,6 @@
 import { can } from "./access";
 import { DOCTORS, doctorById, patientById, VISIT_MINUTES } from "./directory";
-import { findClashes, holdsSlot, nearestSlots } from "./schedule";
+import { dateOf, findClashes, holdsSlot, nearestSlots } from "./schedule";
 import type {
   Actor,
   ClinicState,
@@ -141,6 +141,7 @@ export function decide(state: ClinicState, cmd: Command, actor: Actor, now: Date
   const old = visit!;
   const type = EVENT_FOR[cmd.type];
   if (!NEXT[old.status][type]) return reject({ code: "illegal-transition", from: old.status, event: type });
+  if (cmd.type === "check-in" && old.date !== dateOf(now)) return reject({ code: "wrong-day" });
   if (cmd.type === "start" && visitInProgress(state, old.doctorId)) return reject({ code: "visit-in-progress" });
 
   let event: EventBody;
@@ -163,6 +164,9 @@ export function decide(state: ClinicState, cmd: Command, actor: Actor, now: Date
 
 const VISIT_COMMANDS = ["confirm", "check-in", "start", "complete", "reschedule", "cancel"] as const;
 
-/** The buttons to offer: legal from this status and allowed for this person. */
-export const commandsFor = (actor: Actor, visit: Pick<Visit, "status" | "patientId" | "doctorId">) =>
-  VISIT_COMMANDS.filter((c) => NEXT[visit.status][EVENT_FOR[c]] && can(actor, c, visit).allowed);
+/** The buttons to offer: legal from this status, allowed for this person, and possible today. */
+export const commandsFor = (actor: Actor, visit: Pick<Visit, "status" | "patientId" | "doctorId" | "date">, now: Date) =>
+  VISIT_COMMANDS.filter(
+    (c) =>
+      NEXT[visit.status][EVENT_FOR[c]] && can(actor, c, visit).allowed && (c !== "check-in" || visit.date === dateOf(now)),
+  );

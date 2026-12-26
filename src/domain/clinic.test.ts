@@ -49,11 +49,17 @@ describe("visit life cycle", () => {
     expect(errorOf(state, { type: "set-status", id: "reyes", version, status: "on-break" }, reyes)).toEqual({ code: "visit-in-progress" });
   });
 
+  it("checks patients in only on the day of the visit", () => {
+    const state = run([[book("a", { date: "2026-01-08" })]]);
+    expect(errorOf(state, act("check-in", 1))).toEqual({ code: "wrong-day" });
+    expect(commandsFor(desk, state.visits.get("a")!, NOW)).toEqual(["confirm", "reschedule", "cancel"]);
+  });
+
   it("offers only the actions that are legal and allowed", () => {
     const visit = run([[book("a")], [act("check-in", 1)]]).visits.get("a")!;
-    expect(commandsFor(desk, visit)).toEqual(["cancel"]);
-    expect(commandsFor(reyes, visit)).toEqual(["start", "cancel"]);
-    expect(commandsFor(chen, visit)).toEqual([]);
+    expect(commandsFor(desk, visit, NOW)).toEqual(["cancel"]);
+    expect(commandsFor(reyes, visit, NOW)).toEqual(["start", "cancel"]);
+    expect(commandsFor(chen, visit, NOW)).toEqual([]);
   });
 });
 
@@ -108,6 +114,14 @@ describe("waitlist", () => {
     );
     expect(state.visits.get("w1")?.status).toBe("waitlisted");
     expect(state.visits.get("w2")?.status).toBe("booked");
+  });
+
+  it("counts a doctor who shares the freed room", () => {
+    const { state } = cancelled(
+      [book("a", { doctorId: "osei", start: 660 })],
+      [{ ...waitlist("w1", "kim"), doctorId: "liu" } as Command],
+    );
+    expect(state.visits.get("w1")).toMatchObject({ status: "booked", start: 660, roomId: "Room 2" });
   });
 
   it("also fills the gap left by a rescheduled visit", () => {

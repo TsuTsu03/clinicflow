@@ -53,6 +53,8 @@ const HISTORY_START = 780;
 
 const DESK: Actor = { id: "rivera", role: "admin" };
 const DAYS_AHEAD = 6;
+/** Moves other days along the patient list, so nobody comes in every day. */
+const patientOn = (day: number, n: number) => PATIENTS[(n + day * 7) % PATIENTS.length].id;
 /** After 3 PM the demo day stays at 3 PM, so an evening visitor still finds patients waiting. */
 const LATEST = 900;
 
@@ -87,18 +89,16 @@ export async function buildSeed(now: Date): Promise<StoredEvent[]> {
     const date = addDays(today, day);
     DAY.forEach(([doctorId, start, n, visit], i) => {
       // Later days are lighter; today and tomorrow are full enough to need a waitlist.
-      if (!works(doctorId, date) || (day > 1 && (i + day) % 3 === 0)) return;
+      if (!works(doctorId, date) || (day > 1 && (i + day) % 2 === 0)) return;
       const id = `d${day}-${i}`;
-      const patientId = PATIENTS[(n + day) % PATIENTS.length].id;
-      const booking = { type: "book", id, patientId, doctorId, visit, date, start } as const;
+      const booking = { type: "book", id, patientId: patientOn(day, n), doctorId, visit, date, start } as const;
       step(toDate(addDays(today, day - 9), 545 + i * 11), DESK, booking);
       if (day <= 1 && i % 4 !== 3) step(toDate(addDays(today, -1), 960 + i), DESK, { type: "confirm", id });
       if (day === 0) attend(id, date, start, visit, doctorId);
     });
     if (day <= 1)
       WAITING.forEach(([n, visit], i) => {
-        const patientId = PATIENTS[(n + day) % PATIENTS.length].id;
-        step(toDate(addDays(today, -1), 1000 + day * 10 + i), DESK, { type: "waitlist", id: `w${day}-${i}`, patientId, doctorId: "reyes", visit, date });
+        step(toDate(addDays(today, -1), 1000 + day * 10 + i), DESK, { type: "waitlist", id: `w${day}-${i}`, patientId: patientOn(day, n), doctorId: "reyes", visit, date });
       });
   }
 

@@ -1,59 +1,58 @@
 "use client";
-import { CALENDAR_DAYS, CALENDAR_DATES } from "@/lib/data";
-import { colors } from "@/lib/theme";
-import Card from "@/components/ui/Card";
-import Section from "@/components/ui/Section";
+import { useState } from "react";
+import Icon from "@/components/ui/Icon";
+import { addDays, dateOf, toDate } from "@/domain/schedule";
+import { count, longDay } from "@/lib/format";
+import { useClinic } from "@/store/ClinicProvider";
 
-export default function MiniCalendar() {
-  const today = 19;
-  const hasAppt = [22, 24, 27];
+const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+export default function MiniCalendar({ date, onPick }: { date: string; onPick: (date: string) => void }) {
+  const { view, today } = useClinic();
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const first = toDate(`${month}-01`);
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const step = (by: number) => setMonth(dateOf(new Date(first.getFullYear(), first.getMonth() + by, 1)).slice(0, 7));
+
+  const visitsOn = new Map<string, number>();
+  for (const v of view.visits)
+    if (v.start !== null && v.status !== "cancelled") visitsOn.set(v.date, (visitsOn.get(v.date) ?? 0) + 1);
 
   return (
-    <Section title="May 2026">
-      <Card style={{ padding: 14 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3, marginBottom: 6 }}>
-          {CALENDAR_DAYS.map((d) => (
-            <div
-              key={d}
-              style={{
-                textAlign: "center",
-                fontSize: 10,
-                fontWeight: 700,
-                color: colors.muted,
-                padding: "3px 0",
-              }}
+    <section className="panel calendar" aria-label="Calendar">
+      <div className="calendar-head">
+        <button type="button" className="icon-button" aria-label="Previous month" onClick={() => step(-1)}>
+          <Icon name="left" />
+        </button>
+        <h2 aria-live="polite">{first.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h2>
+        <button type="button" className="icon-button" aria-label="Next month" onClick={() => step(1)}>
+          <Icon name="right" />
+        </button>
+      </div>
+      <div className="calendar-grid">
+        {WEEKDAYS.map((d) => (
+          <span key={d} aria-hidden="true">
+            {d}
+          </span>
+        ))}
+        {Array.from({ length: days }, (_, i) => addDays(`${month}-01`, i)).map((day, i) => {
+          const visits = visitsOn.get(day) ?? 0;
+          return (
+            <button
+              key={day}
+              type="button"
+              style={i === 0 ? { gridColumnStart: first.getDay() + 1 } : undefined}
+              className={visits ? "has-visits" : undefined}
+              aria-current={day === today ? "date" : undefined}
+              aria-pressed={day === date}
+              aria-label={`${longDay(day)}, ${count(visits, "visit")}`}
+              onClick={() => onPick(day)}
             >
-              {d}
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3 }}>
-          {CALENDAR_DATES.map((d, i) => (
-            <div
-              key={i}
-              style={{
-                textAlign: "center",
-                fontSize: 11,
-                fontWeight: d === today ? 800 : 500,
-                color:
-                  d === today ? "#fff" : d ? colors.dark : "transparent",
-                background:
-                  d === today
-                    ? colors.primary
-                    : hasAppt.includes(d as number)
-                    ? colors.primaryLight
-                    : "none",
-                borderRadius: 6,
-                padding: "4px 0",
-                cursor: d ? "pointer" : "default",
-                position: "relative",
-              }}
-            >
-              {d ?? ""}
-            </div>
-          ))}
-        </div>
-      </Card>
-    </Section>
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

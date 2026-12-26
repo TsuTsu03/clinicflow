@@ -108,6 +108,12 @@ export function createStore({ storage, now = () => new Date(), locks, channel }:
       }
     },
 
+    /** Checks the log as stored right now, not the copy on screen. */
+    async verify() {
+      await reload();
+      return verify(snapshot!.log);
+    },
+
     reset: () =>
       change(async () => {
         recovered = false;
