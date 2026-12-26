@@ -1,114 +1,92 @@
 # ClinicFlow
 
-A modern SaaS-style healthcare web application — patient tracking, clinic reservations, and medical records management for small to medium clinics. Built with **Next.js 15 (App Router)** + **TypeScript** + **React 19**.
+A working clinic schedule that runs entirely in your browser. Book, move and cancel visits, run a waiting room, and check who changed what. Every person in it is fictional.
 
-## ✨ Features
+Live demo: https://clinicflow-beige.vercel.app/
 
-- **Three role-based portals** — Admin, Doctor, Patient (switchable via demo bar)
-- **Admin Dashboard** — Real-time doctor monitoring, appointment analytics, calendar overview, activity feed
-- **Doctor Dashboard** — Status toggles (In Clinic / In Consultation / On Break / Out of Clinic), live patient queue, clinical notes, prescription management
-- **Patient Dashboard** — Health summary, vitals tracking, appointment history, prescriptions, medical records
-- **Multi-step booking flow** — Doctor selection → date picker → time slots → confirmation
-- **Timeline-based medical records** with live search
-- **Floating AI chatbot** with contextual responses for clinic hours, bookings, doctor availability
+![The front desk view: a day board with four doctors, open visits and a calendar](docs/screenshot.png)
 
-## 🚀 Getting Started
+## What it does
+
+- **Booking that cannot double-book.** A visit is refused if the doctor, the room or the patient is already taken, if it falls outside working hours or into a break, or if the time has passed. The refusal names what is in the way and offers the nearest free times.
+- **A waitlist that fills gaps.** Cancel or move a visit and the longest-waiting patient whose visit fits the gap is moved in, in the same step.
+- **Three points of view.** Front desk, doctor and patient each see their own records only. Switch at the top right. Your place is in the address, so two tabs can be two different people.
+- **Live tabs.** A change in one tab shows up in the others. If you act on something another tab has just changed, your action is refused and you see the latest version.
+- **An audit log you can check.** Every change is one entry, chained to the one before it with SHA-256. The Audit log page can verify the chain, and has a demo button that quietly edits one entry so you can watch the check find it.
+- **A race you can run.** The Book race page sends 20 bookings for one time at once through the normal booking code. One wins, and the other 19 say why they lost.
+- **Quick answers.** A small helper that looks up free times, hours and doctor status with fixed rules. It is not AI and says so.
+
+## What it is not
+
+- **There is no server, database or account.** Data lives in this browser's IndexedDB. Clearing site data or choosing "Reset demo data" removes it. Nobody else sees what you do.
+- **It is not for real patients.** Do not type real health information into it.
+- **The access rules are a demonstration, not a security boundary.** They decide what the screens show and which commands run, but the code and the data are both on your machine, so anyone can get around them with developer tools. A real system has to enforce the same rules on a server.
+- **The audit chain detects edits, it does not prevent them.** Someone who can rewrite the whole log can also recalculate every hash, and removing only the newest entries leaves a shorter chain that still verifies. A real system would store the latest hash somewhere the editor cannot reach.
+
+## How it works
+
+```mermaid
+flowchart TD
+  UI["Screens (React)"] -->|command + version seen| Store
+  subgraph Tab["One browser tab"]
+    Store["Store: lock, read, decide, append"]
+    Decide["decide(): access, version, transition, overlap rules"]
+    View["viewFor(): what this person may see"]
+    Store --> Decide
+    Decide -->|events, or a typed reason why not| Store
+    Store -->|state replayed from events| View
+    View --> UI
+  end
+  Store -->|add with unique sequence number| DB[("IndexedDB event log, SHA-256 chained")]
+  Store -->|change message| Tabs["Other tabs"]
+  Tabs -->|read again| DB
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `src/domain` | All the rules, as plain TypeScript without React or browser UI. `clinic.ts` (transitions, commands, waitlist), `schedule.ts` (overlaps, free times), `access.ts` (who may do what), `audit.ts` (hash chain), `view.ts` (what each person sees), `seed.ts` (demo data) |
+| `src/store` | Storage, validation of stored data, locking and tab updates |
+| `src/components` | Screens. A lint rule stops them from importing the store or the rules that change state |
+| `src/lib` | Wording, dates, page addresses and the helper |
+
+## Decisions and trade-offs
+
+**Store events, not the current state.** The log of what happened is the only thing saved, and the schedule is rebuilt from it. This gives the audit log for free and makes illegal steps impossible to store quietly. The cost is replaying the log on every change. That takes about a millisecond for the demo's 200 or so events; past roughly 10,000 it would need snapshots.
+
+**IndexedDB instead of localStorage.** Each event is added under its sequence number, which must be unique, so two tabs can never both write entry 57. A cancellation and the promotion it causes are saved in one transaction. localStorage would be less code but offers neither guarantee.
+
+**Web Locks on top, but not required.** The lock makes tabs take turns, so a command normally decides once. If the browser has no Web Locks, the unique sequence number still catches the collision and the command reads the log and decides again. The tests cover both paths.
+
+**Commands carry the version they were based on.** If the record has moved on, the command is refused instead of overwriting. The person sometimes has to repeat an action, which is better than silently losing someone else's change. New records use version 0, so a repeated click cannot book twice.
+
+**One access function, denied by default.** `can(actor, action, record)` is the only place that answers "may they?". It guards every command, filters every read and builds the menu. A missing rule means missing data on screen, not a leak.
+
+**Conflicts name the time, not the patient.** A patient who picks a taken time learns that the doctor is busy, never who is booked.
+
+**Clinic time is your local time.** That keeps a public demo sensible for visitors anywhere. A real clinic would fix its own time zone.
+
+**The demo day stops at 3 PM.** If you open it in the evening, the sample visits stay as they were at 3 PM, so there are still patients in the waiting room. Bookings always use the real time.
+
+## Run it
+
+You need Node.js 22 or newer.
 
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Run the dev server
+npm ci
 npm run dev
-
-# 3. Open http://localhost:3000
 ```
 
-Use the role switcher at the top-right to explore **Admin**, **Doctor**, and **Patient** views.
+Then open http://localhost:3000. There is nothing to configure.
 
-## 📁 Project Structure
+## Tests and checks
 
-```
-clinicflow/
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx          # Root layout + metadata
-│   │   ├── page.tsx            # Main app shell (role switcher → views)
-│   │   └── globals.css         # Global styles + fonts + animations
-│   │
-│   ├── components/
-│   │   ├── ui/                 # Primitive components
-│   │   │   ├── Avatar.tsx
-│   │   │   ├── Badge.tsx
-│   │   │   ├── Card.tsx
-│   │   │   ├── Section.tsx
-│   │   │   └── StatCard.tsx
-│   │   │
-│   │   ├── layout/             # App-shell components
-│   │   │   ├── Sidebar.tsx
-│   │   │   ├── Topbar.tsx
-│   │   │   └── RoleSwitcher.tsx
-│   │   │
-│   │   ├── admin/              # Admin-only panels
-│   │   │   ├── DoctorMonitor.tsx
-│   │   │   ├── AppointmentsTable.tsx
-│   │   │   ├── MiniCalendar.tsx
-│   │   │   └── ActivityFeed.tsx
-│   │   │
-│   │   ├── doctor/             # Doctor-only panels
-│   │   │   ├── DoctorStatusBar.tsx
-│   │   │   ├── PatientQueue.tsx
-│   │   │   └── QuickNotes.tsx
-│   │   │
-│   │   ├── patient/            # Patient-only panels
-│   │   │   ├── WelcomeBanner.tsx
-│   │   │   ├── HealthSummary.tsx
-│   │   │   └── BookAppointment.tsx
-│   │   │
-│   │   ├── shared/             # Cross-role components
-│   │   │   ├── MedicalRecords.tsx
-│   │   │   ├── PrescriptionList.tsx
-│   │   │   └── Chatbot.tsx
-│   │   │
-│   │   └── dashboard/          # Top-level dashboard compositions
-│   │       ├── AdminDashboard.tsx
-│   │       ├── DoctorDashboard.tsx
-│   │       └── PatientDashboard.tsx
-│   │
-│   └── lib/
-│       ├── theme.ts            # Color tokens & status-color map
-│       ├── data.ts             # Mock data + TS types
-│       └── utils.ts            # Chatbot logic + date helpers
-│
-├── package.json
-├── tsconfig.json
-├── next.config.js
-└── next-env.d.ts
+```bash
+npm test            # rules, access, audit chain, storage and tab behaviour (Vitest)
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-## 🎨 Design System
+The tests use a fake IndexedDB, so they need no browser. The same four checks run on every pull request and on every push to `main`.
 
-The color palette is centralized in `src/lib/theme.ts`:
-
-| Token        | Hex       | Use                      |
-|--------------|-----------|--------------------------|
-| `primary`    | `#2563EB` | CTAs, links, focus       |
-| `dark`       | `#0F172A` | Body text, sidebar       |
-| `bg`         | `#F8FAFC` | Page background          |
-| `card`       | `#FFFFFF` | Card surfaces            |
-| `teal`       | `#14B8A6` | Doctor role accent       |
-| `green`      | `#22C55E` | Success states           |
-| `amber`      | `#F59E0B` | Warnings, pending        |
-| `red`        | `#EF4444` | Errors, urgent           |
-
-**Typography:** DM Sans loaded via Google Fonts in `globals.css`.
-
-## 🔌 Extending the App
-
-- **Add a new role** — edit `Role` type in `src/lib/data.ts`, add nav items to `NAV_ITEMS`, add user profile to `USER_PROFILES`, then create a new dashboard composition.
-- **Wire to a backend** — swap the mock arrays in `src/lib/data.ts` for `fetch`/`react-query` calls. Components are already typed against the interfaces, so the change is localized.
-- **Add routes** — convert the `activeNav` state machine to file-based routing under `src/app/(role)/[page]/page.tsx`.
-
-## 📜 License
-
-For demo and educational purposes.
+Built with Next.js 15, React 19 and TypeScript. The only runtime dependencies are Next.js and React.

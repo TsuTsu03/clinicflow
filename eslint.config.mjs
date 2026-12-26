@@ -19,7 +19,10 @@ const config = [
     rules: {
       "no-restricted-imports": [
         "error",
-        { patterns: [{ group: ["@/domain/clinic", "@/store/store", "@/store/storage"], message: "Use useClinic() so the access policy applies." }] },
+        {
+          paths: [{ name: "@/domain/directory", importNames: ["PRESCRIPTIONS", "READINGS"], message: "Use useClinic() so the access policy applies." }],
+          patterns: [{ group: ["@/domain/clinic", "@/store/store", "@/store/storage"], message: "Use useClinic() so the access policy applies." }],
+        },
       ],
     },
   },
